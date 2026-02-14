@@ -42,8 +42,7 @@ def load_and_clean_papers_for_bm25(csv_path: str) -> List[Document]:
                         "chunk_type": "abstract",
                         "source": "Research",
                     },
-                )
-            )
+                ))
         if pd.notna(row["fulltext"]):
             docs.append(
                 Document(
@@ -54,8 +53,7 @@ def load_and_clean_papers_for_bm25(csv_path: str) -> List[Document]:
                         "chunk_type": "fulltext",
                         "source": "Research",
                     },
-                )
-            )
+                ))
     print(f"📝 [BM25] Created {len(docs)} research docs")
     return docs
 
@@ -86,8 +84,7 @@ def build_retrievers(include_patient_data: bool = True):
     print("📂 Loading vectorstores...")
 
     embeddings = HuggingFaceEmbeddings(
-        model_name="sentence-transformers/all-MiniLM-L6-v2"
-    )
+        model_name="sentence-transformers/all-MiniLM-L6-v2")
 
     main_store = Chroma(
         persist_directory="./chroma_pcos_db_semantic",
@@ -96,7 +93,11 @@ def build_retrievers(include_patient_data: bool = True):
     # MMR-based vector retriever
     main_vector_retriever = main_store.as_retriever(
         search_type="mmr",
-        search_kwargs={"k": 5, "fetch_k": 20, "lambda_mult": 0.5},
+        search_kwargs={
+            "k": 5,
+            "fetch_k": 20,
+            "lambda_mult": 0.5
+        },
     )
 
     if include_patient_data:
@@ -106,21 +107,23 @@ def build_retrievers(include_patient_data: bool = True):
         )
         patient_vector_retriever = patient_store.as_retriever(
             search_type="mmr",
-            search_kwargs={"k": 5, "fetch_k": 20, "lambda_mult": 0.5},
+            search_kwargs={
+                "k": 5,
+                "fetch_k": 20,
+                "lambda_mult": 0.5
+            },
         )
 
         print("🔗 Using dual corpora (research + patient)")
         print("🧮 Building BM25 retrievers from original docs...")
 
         research_docs = load_and_clean_papers_for_bm25(
-            "pcos_papers_merged.csv"
-        )
+            "pcos_papers_merged.csv")
         main_bm25 = BM25Retriever.from_documents(research_docs)
         main_bm25.k = 5
 
         patient_docs = load_patient_articles_for_bm25(
-            "all_patient_articles_text_only.json"
-        )
+            "all_patient_articles_text_only.json")
         patient_bm25 = BM25Retriever.from_documents(patient_docs)
         patient_bm25.k = 5
 
@@ -187,24 +190,21 @@ def fallback_web_search(query: str) -> List[str]:
     snippets: List[str] = []
     for result in data.get("webPages", {}).get("value", []):
         snippets.append(
-            f"{result['name']} ({result['url']}): {result['snippet']}"
-        )
+            f"{result['name']} ({result['url']}): {result['snippet']}")
     return snippets
 
 
 def format_docs(docs: List) -> str:
     return "\n\n".join(
         f"[{d.metadata.get('title', 'N/A')} - {d.metadata.get('source', 'N/A')}]:\n{d.page_content}"
-        for d in docs
-    )
+        for d in docs)
 
 
 def generate_query_variations(llm: MiniMaxChat, question: str) -> List[str]:
     prompt = (
         "Generate 3 different variations of this user question to help retrieve relevant documents.\n\n"
         f"Original question: {question}\n\n"
-        "Return each variation on a new line without numbering or bullets."
-    )
+        "Return each variation on a new line without numbering or bullets.")
     resp = llm.invoke(prompt)
     raw = resp.content.strip()
     variations = [line.strip() for line in raw.split("\n") if line.strip()]
@@ -217,11 +217,16 @@ def create_rag_chain(
     use_rerank: bool = False,
 ):
     print("⚙️ Setting up RAG chain...")
-    llm = MiniMaxChat(model="abab6.5-chat")
-
-    reranker = (
-        CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2") if use_rerank else None
+    # llm = MiniMaxChat(model="abab6.5-chat")
+    api_key = os.getenv("MINIMAX_API_KEY")
+    group_id = os.getenv("MINIMAX_GROUP_ID")
+    llm = MiniMaxChat(
+        model="abab6.5-chat",
+        minimax_api_key=api_key,
+        minimax_group_id=group_id,
     )
+    reranker = (CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+                if use_rerank else None)
 
     prompt = PromptTemplate.from_template(
         """You are a PCOS education assistant. Use the following research and patient-friendly excerpts to answer the question in clear, empathetic language.
@@ -237,8 +242,7 @@ Instructions:
 - If the information is not in the context, say so rather than making things up
 - Break down complex medical terms
 
-Answer:"""
-    )
+Answer:""")
 
     def chain_call(question: str, history: List[str]):
         print(f"\n🔍 Retrieving documents for: {question}")
@@ -267,12 +271,13 @@ Answer:"""
         if len(docs) < 2:
             print("⚠️ Low recall — using web search fallback")
             snippets = fallback_web_search(question)
-            
+
             class WebDoc:
+
                 def __init__(self, content, title, source):
                     self.page_content = content
                     self.metadata = {"title": title, "source": source}
-            
+
             docs = [WebDoc(s, "Web", "Bing") for s in snippets]
 
         if reranker and docs:
@@ -280,14 +285,13 @@ Answer:"""
             pairs = [(question, d.page_content) for d in docs]
             scores = reranker.predict(pairs)
             docs = [
-                doc
-                for doc, _ in sorted(
-                    zip(docs, scores), key=lambda x: x[1], reverse=True
-                )
+                doc for doc, _ in sorted(
+                    zip(docs, scores), key=lambda x: x[1], reverse=True)
             ]
 
         context = format_docs(docs[:5])
-        response = llm.invoke(prompt.format(context=context, question=question))
+        response = llm.invoke(prompt.format(context=context,
+                                            question=question))
         history.append(f"Q: {question}\nA: {response.content}")
         return response.content, docs
 
@@ -314,7 +318,7 @@ def query_pcos_rag(chain_call, questions: List[str]):
 if __name__ == "__main__":
     if not os.environ.get("MINIMAX_API_KEY"):
         raise RuntimeError("MINIMAX_API_KEY not set.")
-    os.environ["MINIMAX_GROUP_ID"] = "2022428668898316500"
+    os.environ["MINIMAX_GROUP_ID"] = "2022063097891533505"
     retrievers = build_retrievers(include_patient_data=True)
     chain_call = create_rag_chain(
         retrievers,
