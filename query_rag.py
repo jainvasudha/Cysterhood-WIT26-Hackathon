@@ -1,5 +1,6 @@
 import os
 import json
+import time
 from typing import List
 from dotenv import load_dotenv
 from pydantic import BaseModel
@@ -200,12 +201,25 @@ def format_docs(docs: List) -> str:
         for d in docs)
 
 
+def _invoke_with_retry(llm, prompt_text, max_retries=5):
+    for attempt in range(max_retries):
+        try:
+            return llm.invoke(prompt_text)
+        except ValueError as e:
+            if "rate limit" in str(e).lower() and attempt < max_retries - 1:
+                wait = 2 ** attempt + 1
+                print(f"⏳ Rate limited, waiting {wait}s before retry ({attempt+1}/{max_retries})...")
+                time.sleep(wait)
+            else:
+                raise
+
+
 def generate_query_variations(llm: MiniMaxChat, question: str) -> List[str]:
     prompt = (
         "Generate 3 different variations of this user question to help retrieve relevant documents.\n\n"
         f"Original question: {question}\n\n"
         "Return each variation on a new line without numbering or bullets.")
-    resp = llm.invoke(prompt)
+    resp = _invoke_with_retry(llm, prompt)
     raw = resp.content.strip()
     variations = [line.strip() for line in raw.split("\n") if line.strip()]
     return variations[:3]
@@ -291,7 +305,7 @@ Answer:""")
             ]
 
         context = format_docs(docs[:5])
-        response = llm.invoke(prompt.format(context=context,
+        response = _invoke_with_retry(llm, prompt.format(context=context,
                                             question=question))
         history.append(f"Q: {question}\nA: {response.content}")
         return response.content, docs
