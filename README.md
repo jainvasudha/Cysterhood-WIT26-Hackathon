@@ -6,6 +6,14 @@
 
 An evidence-based, patient-friendly question-answering application for **Polycystic Ovary Syndrome (PCOS)**. Cysterhood uses a Retrieval-Augmented Generation (RAG) pipeline to provide answers backed by research papers and patient articles, with a gentle text-to-speech feature for accessibility.
 
+## Demo 
+#### Visit [Cysterhood](https://cysterhood-pcos-rag.replit.app/)
+
+
+https://github.com/user-attachments/assets/692afe06-7606-4ff5-b8be-91bcd16dbe15
+
+
+
 ## Features
 
 - **Hybrid Search**: Combines BM25 keyword search with dense vector retrieval (MMR) and cross-encoder reranking for accurate, relevant answers
