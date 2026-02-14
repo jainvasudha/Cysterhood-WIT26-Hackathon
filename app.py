@@ -1249,6 +1249,7 @@ def build_thinking_html() -> str:
 def render_read_aloud_button(text, idx):
     """Render a Read Aloud button for an assistant message."""
     import hashlib
+    import base64 as b64
     msg_hash = hashlib.md5(text[:200].encode()).hexdigest()[:8]
     tts_key = f"tts_{msg_hash}"
     btn_key_read = f"read_aloud_{idx}_{msg_hash}"
@@ -1268,7 +1269,13 @@ def render_read_aloud_button(text, idx):
                 del st.session_state[tts_key]
                 st.rerun()
     if tts_key in st.session_state:
-        st.audio(st.session_state[tts_key], format="audio/mp3")
+        audio_b64 = b64.b64encode(st.session_state[tts_key]).decode()
+        audio_html = f"""
+        <audio id="audio_{msg_hash}" controls autoplay style="width:100%; margin-top:4px;">
+            <source src="data:audio/mp3;base64,{audio_b64}" type="audio/mp3">
+        </audio>
+        """
+        st.markdown(audio_html, unsafe_allow_html=True)
 
 
 def render_chat_history():
