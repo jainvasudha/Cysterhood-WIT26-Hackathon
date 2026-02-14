@@ -7,15 +7,19 @@ import json
 import time
 import convex_client
 
-# ---------------------------------------------------------
-# Backend: build retrievers & RAG chain (unchanged logic)
-# ---------------------------------------------------------
-retrievers = build_retrievers(include_patient_data=True)
-chain_call = create_rag_chain(
-    retrievers,
-    use_multiquery=True,
-    use_rerank=True,
-)
+
+@st.cache_resource(show_spinner="Loading knowledge base...")
+def _init_rag_pipeline():
+    retrievers = build_retrievers(include_patient_data=True)
+    chain_call = create_rag_chain(
+        retrievers,
+        use_multiquery=False,
+        use_rerank=True,
+    )
+    return chain_call
+
+
+chain_call = _init_rag_pipeline()
 
 # ---------------------------------------------------------
 # App-level constants
