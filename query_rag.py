@@ -267,17 +267,13 @@ Answer:"""
         if len(docs) < 2:
             print("⚠️ Low recall — using web search fallback")
             snippets = fallback_web_search(question)
-            docs = [
-                type(
-                    "Doc",
-                    (),
-                    {
-                        "page_content": s,
-                        "metadata": {"title": "Web", "source": "Bing"},
-                    },
-                )
-                for s in snippets
-            ]
+            
+            class WebDoc:
+                def __init__(self, content, title, source):
+                    self.page_content = content
+                    self.metadata = {"title": title, "source": source}
+            
+            docs = [WebDoc(s, "Web", "Bing") for s in snippets]
 
         if reranker and docs:
             print("🎯 Reranking results with CrossEncoder...")
