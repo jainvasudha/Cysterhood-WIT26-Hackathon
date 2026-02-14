@@ -38,7 +38,6 @@ streamlit==1.52.1
 setuptools>=65.0.0
 wheel
 packaging>=21.0
-convex
 markdown
 bcrypt
 psycopg2-binary

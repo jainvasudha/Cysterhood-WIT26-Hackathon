@@ -4,6 +4,7 @@ __pycache__/
 *$py.class
 *.so
 .Python
+.pythonlibs/
 
 # Virtual Environment
 pcos_rag_env/
@@ -31,12 +32,6 @@ Thumbs.db
 # Jupyter Notebook
 .ipynb_checkpoints
 
-# Vectorstores (generated, can be recreated)
-chroma_pcos_db/
-chroma_patient_db/
-chroma_pcos_db_semantic/
-chroma_pcos_db_standard/
-
 # Preprocessed data (can be regenerated)
 preprocessed_data/
 
@@ -47,7 +42,9 @@ preprocessed_data/
 *.tmp
 *.bak
 
-# Docker volumes (local)
-chroma_pcos_db_semantic/
-chroma_patient_db/
-
+# Replit
+.replit
+replit.md
+.cache/
+.config/
+.upm/
