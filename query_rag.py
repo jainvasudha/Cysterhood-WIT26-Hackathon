@@ -12,7 +12,7 @@ from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_community.vectorstores import Chroma
 from langchain_community.retrievers import BM25Retriever
 from langchain.retrievers import EnsembleRetriever
-from langchain_anthropic import ChatAnthropic
+from langchain_community.chat_models import MiniMaxChat
 from sentence_transformers import CrossEncoder
 
 load_dotenv()
@@ -199,7 +199,7 @@ def format_docs(docs: List) -> str:
     )
 
 
-def generate_query_variations(llm: ChatAnthropic, question: str) -> List[str]:
+def generate_query_variations(llm: MiniMaxChat, question: str) -> List[str]:
     prompt = (
         "Generate 3 different variations of this user question to help retrieve relevant documents.\n\n"
         f"Original question: {question}\n\n"
@@ -217,7 +217,7 @@ def create_rag_chain(
     use_rerank: bool = False,
 ):
     print("⚙️ Setting up RAG chain...")
-    llm = ChatAnthropic(model="claude-3-haiku-20240307")
+    llm = MiniMaxChat(model="abab6.5-chat")
 
     reranker = (
         CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2") if use_rerank else None
@@ -316,8 +316,8 @@ def query_pcos_rag(chain_call, questions: List[str]):
 
 
 if __name__ == "__main__":
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        raise RuntimeError("ANTHROPIC_API_KEY not set.")
+    if not os.environ.get("MINIMAX_API_KEY"):
+        raise RuntimeError("MINIMAX_API_KEY not set.")
     retrievers = build_retrievers(include_patient_data=True)
     chain_call = create_rag_chain(
         retrievers,

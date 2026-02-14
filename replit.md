@@ -5,7 +5,7 @@ Cysterhood is an evidence-based, patient-friendly PCOS (Polycystic Ovary Syndrom
 
 ## Project Architecture
 - **Framework**: Streamlit (Python)
-- **AI/LLM**: LangChain + Anthropic Claude (requires `ANTHROPIC_API_KEY`)
+- **AI/LLM**: LangChain + MiniMax (requires `MINIMAX_API_KEY`)
 - **Embeddings**: sentence-transformers (all-MiniLM-L6-v2, CPU-only)
 - **Vector Store**: ChromaDB
 - **Retrieval**: Hybrid search (BM25 + dense retrieval) with cross-encoder reranking
@@ -20,7 +20,7 @@ Cysterhood is an evidence-based, patient-friendly PCOS (Polycystic Ovary Syndrom
 - `requirements.txt` - Python dependencies
 
 ## Environment Variables
-- `ANTHROPIC_API_KEY` (required) - Anthropic API key for Claude LLM
+- `MINIMAX_API_KEY` (required) - MiniMax API key for abab6.5-chat LLM
 - `BING_API_KEY` (optional) - For web search fallback
 
 ## Running
