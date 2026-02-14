@@ -221,9 +221,10 @@ def create_rag_chain(
     api_key = os.getenv("MINIMAX_API_KEY")
     group_id = os.getenv("MINIMAX_GROUP_ID")
     llm = MiniMaxChat(
-        model="abab6.5-chat",
+        model="MiniMax-Text-01",
         minimax_api_key=api_key,
         minimax_group_id=group_id,
+        minimax_api_host="https://api.minimax.io",
     )
     reranker = (CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
                 if use_rerank else None)
