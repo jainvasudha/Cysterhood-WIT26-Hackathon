@@ -5,6 +5,7 @@ from query_rag import build_retrievers, create_rag_chain
 from datetime import datetime
 import json
 import time
+import convex_client
 
 # ---------------------------------------------------------
 # Backend: build retrievers & RAG chain (unchanged logic)
@@ -837,31 +838,71 @@ def init_state():
         st.session_state["chat_history"] = []
     if "current_chat_id" not in st.session_state:
         st.session_state["current_chat_id"] = None
+    if "convex_loaded" not in st.session_state:
+        st.session_state["convex_loaded"] = False
+
+    if not st.session_state["convex_loaded"] and convex_client.is_available():
+        try:
+            remote_chats = convex_client.list_chats()
+            local_ids = {c["id"] for c in st.session_state["chat_history"]}
+            for rc in remote_chats:
+                cid = f"convex_{rc['_id']}"
+                if cid not in local_ids:
+                    st.session_state["chat_history"].append({
+                        "id": cid,
+                        "title": rc.get("title", "Untitled"),
+                        "messages": rc.get("messages", []),
+                        "timestamp": datetime.fromtimestamp(rc.get("updatedAt", 0) / 1000),
+                    })
+            st.session_state["chat_history"].sort(
+                key=lambda c: c.get("timestamp", datetime.min), reverse=True
+            )
+        except Exception as e:
+            print(f"Failed to load chats from Convex: {e}")
+        st.session_state["convex_loaded"] = True
 
 
 def save_chat_to_history():
-    """Save current chat to history when starting a new chat"""
+    """Save current chat to history (session state + Convex if available)"""
     if st.session_state["messages"] and st.session_state["current_chat_id"]:
-        # Get first user message as title
-        first_message = next((msg["content"] for msg in st.session_state["messages"] if msg["role"] == "user"), "New Chat")
+        first_message = next(
+            (msg["content"] for msg in st.session_state["messages"] if msg["role"] == "user"),
+            "New Chat",
+        )
         title = first_message[:50] + "..." if len(first_message) > 50 else first_message
-        
-        # Check if this chat already exists in history
-        existing_chat = next((chat for chat in st.session_state["chat_history"] if chat["id"] == st.session_state["current_chat_id"]), None)
-        
+
+        existing_chat = next(
+            (chat for chat in st.session_state["chat_history"]
+             if chat["id"] == st.session_state["current_chat_id"]),
+            None,
+        )
+
         if existing_chat:
-            # Update existing chat
             existing_chat["messages"] = st.session_state["messages"].copy()
             existing_chat["title"] = title
             existing_chat["timestamp"] = datetime.now()
         else:
-            # Add new chat to history
             st.session_state["chat_history"].insert(0, {
                 "id": st.session_state["current_chat_id"],
                 "title": title,
                 "messages": st.session_state["messages"].copy(),
-                "timestamp": datetime.now()
+                "timestamp": datetime.now(),
             })
+
+        if convex_client.is_available():
+            try:
+                new_id = convex_client.save_chat(
+                    st.session_state["current_chat_id"], title, st.session_state["messages"]
+                )
+                if new_id and new_id != st.session_state["current_chat_id"]:
+                    old_id = st.session_state["current_chat_id"]
+                    st.session_state["current_chat_id"] = new_id
+                    for ch in st.session_state["chat_history"]:
+                        if ch["id"] == old_id:
+                            ch["id"] = new_id
+                            break
+            except Exception as e:
+                print(f"Convex save error: {e}")
 
 
 def start_new_chat():
@@ -873,60 +914,84 @@ def start_new_chat():
 
 
 def load_chat(chat_id):
-    """Load a chat from history"""
+    """Load a chat from history (session state first, then Convex fallback)"""
     save_chat_to_history()
-    chat = next((c for c in st.session_state["chat_history"] if c["id"] == chat_id), None)
+    chat = next(
+        (c for c in st.session_state["chat_history"] if c["id"] == chat_id), None
+    )
     if chat:
         st.session_state["messages"] = chat["messages"].copy()
         st.session_state["current_chat_id"] = chat_id
         st.session_state["pending_answer"] = False
+    elif convex_client.is_available() and chat_id.startswith("convex_"):
+        remote = convex_client.load_chat(chat_id)
+        if remote:
+            st.session_state["messages"] = remote.get("messages", [])
+            st.session_state["current_chat_id"] = chat_id
+            st.session_state["pending_answer"] = False
 
 
 def render_sidebar():
     """Render the sidebar with logo, new chat button, and chat history"""
     with st.sidebar:
-        # Logo
         st.image("assets/cysterhood_logo.png", width=140)
-        
-        # New Chat Button
+
         if st.button("+ New Chat", use_container_width=True, type="primary", key="new_chat_btn"):
             start_new_chat()
             st.rerun()
-        
-        # Export Chat Button (if there are messages)
+
         if st.session_state.get("messages"):
             chat_text = format_chat_for_export()
             st.download_button(
-                "💾 Export Chat",
+                "Export Chat",
                 chat_text,
                 file_name=f"cysterhood_chat_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt",
                 mime="text/plain",
                 use_container_width=True,
                 help="Download conversation as text file",
-                key="export_chat_btn"
+                key="export_chat_btn",
             )
-        
-        # Chat History
+
         st.markdown('<div class="sidebar-section-title">Your Chats</div>', unsafe_allow_html=True)
-        
+
         if st.session_state["chat_history"]:
-            for idx, chat in enumerate(st.session_state["chat_history"][:10]):  # Show last 10 chats
-                if st.button(
-                    chat["title"],
-                    key=f"chat_{chat['id']}_{idx}",
-                    use_container_width=True,
-                    disabled=chat["id"] == st.session_state.get("current_chat_id")
-                ):
-                    load_chat(chat["id"])
-                    st.rerun()
+            for idx, chat in enumerate(st.session_state["chat_history"][:10]):
+                col_btn, col_del = st.columns([5, 1])
+                with col_btn:
+                    if st.button(
+                        chat["title"],
+                        key=f"chat_{chat['id']}_{idx}",
+                        use_container_width=True,
+                        disabled=chat["id"] == st.session_state.get("current_chat_id"),
+                    ):
+                        load_chat(chat["id"])
+                        st.rerun()
+                with col_del:
+                    if st.button("x", key=f"del_{chat['id']}_{idx}", help="Delete chat"):
+                        if convex_client.is_available() and chat["id"].startswith("convex_"):
+                            convex_client.delete_chat(chat["id"])
+                        st.session_state["chat_history"] = [
+                            c for c in st.session_state["chat_history"] if c["id"] != chat["id"]
+                        ]
+                        if st.session_state["current_chat_id"] == chat["id"]:
+                            st.session_state["messages"] = []
+                            st.session_state["current_chat_id"] = f"chat_{int(time.time() * 1000)}"
+                        st.rerun()
         else:
             st.markdown('<div class="no-chats-text">No previous chats</div>', unsafe_allow_html=True)
-        
-        # Spacer to push About link to bottom
+
         st.markdown('<div class="sidebar-spacer"></div>', unsafe_allow_html=True)
-        
-        # About link at bottom
-        st.markdown('<div class="about-link">ℹ️ <a href="#" target="_self">About Cysterhood</a></div>', unsafe_allow_html=True)
+
+        if convex_client.is_available():
+            st.markdown(
+                '<div style="font-size:0.75rem;color:#6f5a96;padding:0.3rem 0;">Cloud sync active</div>',
+                unsafe_allow_html=True,
+            )
+
+        st.markdown(
+            '<div class="about-link">About Cysterhood</div>',
+            unsafe_allow_html=True,
+        )
 
 
 def render_header():
