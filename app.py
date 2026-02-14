@@ -1071,11 +1071,11 @@ def render_sidebar():
         user = st.session_state.get("user")
         if user:
             st.markdown(
-                f'<div style="font-size:0.9rem;color:#3a255c;font-weight:600;padding:0.3rem 0 0.6rem 0;">'
+                f'<div style="font-size:0.9rem;color:#3a255c;font-weight:600;padding:0.5rem 0 1rem 0;">'
                 f'Hi, {user["displayName"]}</div>',
                 unsafe_allow_html=True,
             )
-            if st.button("Log Out", use_container_width=True, key="logout_btn"):
+            if st.button("Log Out", key="logout_btn"):
                 st.session_state["user"] = None
                 st.session_state["guest_mode"] = False
                 st.session_state["messages"] = []
