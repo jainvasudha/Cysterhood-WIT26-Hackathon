@@ -1319,8 +1319,11 @@ def main():
     is_guest = st.session_state.get("guest_mode", False)
 
     if not is_logged_in and not is_guest:
-        render_auth_page()
-        return
+        if convex_client.is_available():
+            render_auth_page()
+            return
+        else:
+            st.session_state["guest_mode"] = True
 
     inject_global_styles()
 
