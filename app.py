@@ -363,6 +363,31 @@ def inject_global_styles():
             background: #ffffff;
             border: 1px solid rgba(180, 139, 255, 0.45);
         }
+        .cys-msg-assistant p {
+            margin: 0.3em 0;
+            line-height: 1.6;
+        }
+        .cys-msg-assistant ol, .cys-msg-assistant ul {
+            margin: 0.4em 0;
+            padding-left: 1.4em;
+        }
+        .cys-msg-assistant li {
+            margin-bottom: 0.25em;
+        }
+        .cys-msg-assistant hr {
+            border: none;
+            border-top: 1px solid #e6e0f0;
+            margin: 0.8em 0;
+        }
+        .cys-msg-assistant a {
+            color: #7B51C8;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .cys-msg-assistant a:hover {
+            text-decoration: underline;
+            color: #5b358d;
+        }
 
         @keyframes cys-fade-in {
             from {
@@ -1052,10 +1077,19 @@ def render_empty_state():
         st.markdown("</div>", unsafe_allow_html=True)
 
 
+def md_to_html(text: str) -> str:
+    """Convert markdown text to HTML for display in chat bubbles."""
+    import markdown as md
+    html_content = md.markdown(
+        text,
+        extensions=['extra', 'nl2br', 'sane_lists'],
+    )
+    return html_content
+
+
 def build_message_html(role: str, content: str) -> str:
     """Return HTML for a left/right aligned message row."""
     if role == "user":
-        # Right aligned
         return f"""
         <div class="cys-row cys-row-user">
             <div class="cys-msg cys-msg-user">
@@ -1065,16 +1099,10 @@ def build_message_html(role: str, content: str) -> str:
         </div>
         """
     else:
-        # Assistant, left aligned
-        # Add copy button below assistant message
-        import json
-        import html
-        # Escape content for JavaScript - use JSON encoding which handles all special chars
-        escaped_content_js = json.dumps(content)
-        # Escape content for HTML display
-        escaped_content_html = html.escape(content)
-        # Generate unique ID for this button
+        import json as _json
         import hashlib
+        escaped_content_js = _json.dumps(content)
+        rendered_html = md_to_html(content)
         button_id = f"copy-btn-{hashlib.md5(content.encode()).hexdigest()[:8]}"
         copy_button_html = f"""
         <div style="text-align: right; margin-top: 0.5rem;">
@@ -1103,7 +1131,7 @@ def build_message_html(role: str, content: str) -> str:
         <div class="cys-row cys-row-assistant">
             <div class="cys-avatar cys-avatar-assistant">🤖</div>
             <div class="cys-msg cys-msg-assistant">
-                {escaped_content_html}
+                {rendered_html}
                 {copy_button_html}
             </div>
         </div>
@@ -1148,65 +1176,45 @@ def format_chat_for_export():
 
 def build_answer_with_sources(answer, docs):
     """Compose markdown block combining answer with compact sources list."""
-    lines = [answer]
+    lines = [answer.strip()]
     if docs:
-        # Count unique sources
-        unique_titles = set()
-        for doc in docs:
-            meta = doc.metadata if hasattr(doc, 'metadata') else {}
-            title = meta.get("title", "N/A")
-            if title != "N/A":
-                unique_titles.add(title)
-        source_count = len(unique_titles)
-        
-        lines.append("\n---\n**Sources**")
-        if source_count > 0:
-            lines.append(f"*Found {source_count} source{'s' if source_count > 1 else ''}*")
-        # Deduplicate sources by title to avoid showing same paper multiple times
         seen_titles = set()
         unique_docs = []
         for doc in docs:
             meta = doc.metadata if hasattr(doc, 'metadata') else {}
             title = meta.get("title", "N/A")
-            # Only add if we haven't seen this title before
             if title not in seen_titles and title != "N/A":
                 seen_titles.add(title)
                 unique_docs.append(doc)
-        
-        # Display up to 3 unique sources
-        for i, doc in enumerate(unique_docs[:3]):
-            meta = doc.metadata if hasattr(doc, 'metadata') else {}
-            title = meta.get("title", "N/A")
-            year = meta.get("year", "N/A")
-            url = meta.get("url", None)
-            pmid = meta.get("pmid", None)
-            source_type = meta.get("source", "Research")
-            
-            snippet = (doc.page_content or "").strip().replace("\n", " ") if hasattr(doc, 'page_content') else ""
-            if len(snippet) > 260:
-                snippet = snippet[:260].rstrip() + "..."
-            
-            # Build title with clickable link if URL or PMID is available
-            # Check if url exists and is valid
-            if url and str(url).strip() and str(url).strip().lower() not in ["none", "nan", ""]:
-                title_link = f"[{title}]({url})"
-            elif pmid and str(pmid).strip() and str(pmid).strip().lower() not in ["none", "nan", ""]:
-                title_link = f"[{title}](https://pubmed.ncbi.nlm.nih.gov/{pmid})"
-            else:
-                title_link = title
-            
-            # Build the source line
-            source_line = f"**{i+1}. {title_link}**"
-            if year != "N/A":
-                source_line += f" ({year})"
-            if source_type:
-                source_line += f" • {source_type}"
-            
-            lines.append(
-                f"{source_line}  \n"
-                f"> {snippet}"
-            )
-    return "\n\n".join(lines)
+
+        if unique_docs:
+            lines.append("\n---\n**Sources:**\n")
+            for i, doc in enumerate(unique_docs[:3]):
+                meta = doc.metadata if hasattr(doc, 'metadata') else {}
+                title = meta.get("title", "N/A")
+                year = meta.get("year", "")
+                url = meta.get("url", "")
+                pmid = meta.get("pmid", "")
+                source_type = meta.get("source", "")
+
+                link = ""
+                if url and str(url).strip() and str(url).strip().lower() not in ["none", "nan", ""]:
+                    link = str(url).strip()
+                elif pmid and str(pmid).strip() and str(pmid).strip().lower() not in ["none", "nan", ""]:
+                    link = f"https://pubmed.ncbi.nlm.nih.gov/{str(pmid).strip()}"
+
+                if link:
+                    source_line = f"{i+1}. [{title}]({link})"
+                else:
+                    source_line = f"{i+1}. {title}"
+
+                if year and str(year) not in ["N/A", "nan"]:
+                    source_line += f" ({int(float(str(year)))})"
+                if source_type:
+                    source_line += f" - {source_type}"
+
+                lines.append(source_line)
+    return "\n".join(lines)
 
 # ---------------------------------------------------------
 # Main app flow

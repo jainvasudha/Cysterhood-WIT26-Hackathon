@@ -39,3 +39,4 @@ setuptools>=65.0.0
 wheel
 packaging>=21.0
 convex
+markdown

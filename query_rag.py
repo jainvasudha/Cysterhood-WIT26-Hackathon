@@ -99,28 +99,19 @@ def load_and_clean_papers_for_bm25(csv_path: str) -> List[Document]:
 
     docs: List[Document] = []
     for _, row in df.iterrows():
+        base_meta = {
+            "title": row["title"],
+            "year": row["year"],
+            "source": "Research",
+            "url": str(row.get("url", "")) if pd.notna(row.get("url")) else "",
+            "pmid": str(row.get("pmid", "")) if pd.notna(row.get("pmid")) else "",
+        }
         if pd.notna(row["abstract"]):
-            docs.append(
-                Document(
-                    page_content=row["abstract"],
-                    metadata={
-                        "title": row["title"],
-                        "year": row["year"],
-                        "chunk_type": "abstract",
-                        "source": "Research",
-                    },
-                ))
+            meta = {**base_meta, "chunk_type": "abstract"}
+            docs.append(Document(page_content=row["abstract"], metadata=meta))
         if pd.notna(row["fulltext"]):
-            docs.append(
-                Document(
-                    page_content=row["fulltext"],
-                    metadata={
-                        "title": row["title"],
-                        "year": row["year"],
-                        "chunk_type": "fulltext",
-                        "source": "Research",
-                    },
-                ))
+            meta = {**base_meta, "chunk_type": "fulltext"}
+            docs.append(Document(page_content=row["fulltext"], metadata=meta))
     print(f"📝 [BM25] Created {len(docs)} research docs")
     return docs
 
@@ -138,6 +129,7 @@ def load_patient_articles_for_bm25(json_path: str) -> List[Document]:
             "title": entry.get("title", "Untitled"),
             "id": entry.get("id", None),
             "chunk_type": "patient",
+            "url": entry.get("url", ""),
         }
         docs.append(Document(page_content=content, metadata=metadata))
     print(f"📝 [BM25] Loaded {len(docs)} patient docs")
@@ -304,9 +296,11 @@ Question: {question}
 
 Instructions:
 - Explain in simple, patient-friendly terms
-- Cite the source title or year when referencing specific findings
+- You may mention a study's year when referencing specific findings, but do NOT list sources yourself — sources are added automatically
 - If the information is not in the context, say so rather than making things up
 - Break down complex medical terms
+- Do NOT include code, markdown code blocks, or raw formatting syntax in your answer
+- Write your answer as plain readable text with natural paragraphs
 
 Answer:""")
 
