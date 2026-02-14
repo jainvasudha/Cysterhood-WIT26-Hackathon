@@ -1412,7 +1412,10 @@ def main():
             {"role": "assistant", "content": full_reply}
         )
         st.session_state["pending_answer"] = False
-        
+
+        msg_idx = len(st.session_state["messages"]) - 1
+        render_read_aloud_button(full_reply, msg_idx)
+
         # Update chat history
         save_chat_to_history()
 
