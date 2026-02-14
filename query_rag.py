@@ -296,7 +296,7 @@ Question: {question}
 
 Instructions:
 - Explain in simple, patient-friendly terms
-- You may mention a study's year when referencing specific findings, but do NOT list sources yourself — sources are added automatically
+- Do NOT list or cite sources, references, or bibliography at the end of your answer. Sources are added automatically by the system. Do not write "Sources:", "References:", or any list of where information came from.
 - If the information is not in the context, say so rather than making things up
 - Break down complex medical terms
 - Do NOT include code, markdown code blocks, or raw formatting syntax in your answer
