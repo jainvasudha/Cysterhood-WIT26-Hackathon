@@ -1,12 +1,16 @@
 [server]
 headless = true
-port = 8501
+port = 5000
+address = "0.0.0.0"
 enableCORS = false
 enableXsrfProtection = false
+enableStaticServing = true
+
+[browser]
+gatherUsageStats = false
 
 [theme]
 primaryColor = "#7B51C8"
 backgroundColor = "#f5efff"
 secondaryBackgroundColor = "#ffffff"
 textColor = "#3a255c"
-
