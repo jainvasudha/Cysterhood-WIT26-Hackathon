@@ -1,7 +1,7 @@
 import os
 import json
 import time
-from typing import List
+from typing import List, Any, Optional
 from dotenv import load_dotenv
 from pydantic import BaseModel
 import pandas as pd
@@ -9,14 +9,80 @@ import requests
 
 from langchain_core.documents import Document
 from langchain_core.prompts import PromptTemplate
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import BaseMessage, AIMessage, HumanMessage
+from langchain_core.outputs import ChatResult, ChatGeneration
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_community.vectorstores import Chroma
 from langchain_community.retrievers import BM25Retriever
 from langchain.retrievers import EnsembleRetriever
-from langchain_community.chat_models import MiniMaxChat
 from sentence_transformers import CrossEncoder
 
 load_dotenv()
+
+
+class MiniMaxDirectChat(BaseChatModel):
+    model: str = "MiniMax-Text-01"
+    api_key: str = ""
+    api_base: str = "https://api.minimax.io/v1/chat/completions"
+    max_tokens: int = 2048
+    temperature: float = 0.7
+    max_retries: int = 5
+
+    @property
+    def _llm_type(self) -> str:
+        return "minimax-direct"
+
+    def _generate(self, messages: List[BaseMessage], stop: Optional[List[str]] = None, **kwargs: Any) -> ChatResult:
+        formatted = []
+        for m in messages:
+            if isinstance(m, HumanMessage):
+                formatted.append({"role": "user", "content": m.content})
+            elif isinstance(m, AIMessage):
+                formatted.append({"role": "assistant", "content": m.content})
+            else:
+                formatted.append({"role": "user", "content": m.content})
+
+        payload = {
+            "model": self.model,
+            "messages": formatted,
+            "max_tokens": self.max_tokens,
+            "temperature": self.temperature,
+        }
+        if stop:
+            payload["stop"] = stop
+
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+
+        last_error = None
+        for attempt in range(self.max_retries):
+            try:
+                resp = requests.post(self.api_base, headers=headers, json=payload, timeout=120)
+                if not resp.ok:
+                    raise ValueError(f"HTTP {resp.status_code}: {resp.text}")
+                data = resp.json()
+                base_resp = data.get("base_resp", {})
+                if base_resp.get("status_code", 0) > 0:
+                    error_msg = base_resp.get("status_msg", "unknown error")
+                    if "rate limit" in error_msg.lower():
+                        raise ValueError(f"Rate limited: {error_msg}")
+                    raise ValueError(f"API error {base_resp['status_code']}: {error_msg}")
+                content = data["choices"][0]["message"]["content"]
+                return ChatResult(generations=[ChatGeneration(message=AIMessage(content=content))])
+            except ValueError as e:
+                last_error = e
+                if "rate limit" in str(e).lower() and attempt < self.max_retries - 1:
+                    wait = min(2 ** attempt * 2 + 1, 60)
+                    print(f"⏳ Rate limited, waiting {wait}s before retry ({attempt+1}/{self.max_retries})...")
+                    time.sleep(wait)
+                elif attempt < self.max_retries - 1:
+                    time.sleep(2)
+                else:
+                    raise
+        raise last_error
 
 
 class QueryVariations(BaseModel):
@@ -201,25 +267,12 @@ def format_docs(docs: List) -> str:
         for d in docs)
 
 
-def _invoke_with_retry(llm, prompt_text, max_retries=5):
-    for attempt in range(max_retries):
-        try:
-            return llm.invoke(prompt_text)
-        except ValueError as e:
-            if "rate limit" in str(e).lower() and attempt < max_retries - 1:
-                wait = 2 ** attempt + 1
-                print(f"⏳ Rate limited, waiting {wait}s before retry ({attempt+1}/{max_retries})...")
-                time.sleep(wait)
-            else:
-                raise
-
-
-def generate_query_variations(llm: MiniMaxChat, question: str) -> List[str]:
+def generate_query_variations(llm, question: str) -> List[str]:
     prompt = (
         "Generate 3 different variations of this user question to help retrieve relevant documents.\n\n"
         f"Original question: {question}\n\n"
         "Return each variation on a new line without numbering or bullets.")
-    resp = _invoke_with_retry(llm, prompt)
+    resp = llm.invoke(prompt)
     raw = resp.content.strip()
     variations = [line.strip() for line in raw.split("\n") if line.strip()]
     return variations[:3]
@@ -231,14 +284,12 @@ def create_rag_chain(
     use_rerank: bool = False,
 ):
     print("⚙️ Setting up RAG chain...")
-    # llm = MiniMaxChat(model="abab6.5-chat")
     api_key = os.getenv("MINIMAX_API_KEY")
-    group_id = os.getenv("MINIMAX_GROUP_ID")
-    llm = MiniMaxChat(
+    llm = MiniMaxDirectChat(
+        api_key=api_key,
         model="MiniMax-Text-01",
-        minimax_api_key=api_key,
-        minimax_group_id=group_id,
-        minimax_api_host="https://api.minimax.io",
+        max_tokens=2048,
+        temperature=0.7,
     )
     reranker = (CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
                 if use_rerank else None)
@@ -305,7 +356,7 @@ Answer:""")
             ]
 
         context = format_docs(docs[:5])
-        response = _invoke_with_retry(llm, prompt.format(context=context,
+        response = llm.invoke(prompt.format(context=context,
                                             question=question))
         history.append(f"Q: {question}\nA: {response.content}")
         return response.content, docs

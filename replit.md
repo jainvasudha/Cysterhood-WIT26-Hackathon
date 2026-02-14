@@ -24,8 +24,7 @@ Cysterhood is an evidence-based, patient-friendly PCOS (Polycystic Ovary Syndrom
 - `requirements.txt` - Python dependencies
 
 ## Environment Variables
-- `MINIMAX_API_KEY` (required) - MiniMax API key for abab6.5-chat LLM
-- `MINIMAX_GROUP_ID` (required) - 2022428668898316500
+- `MINIMAX_API_KEY` (required) - MiniMax API key for MiniMax-Text-01 LLM (global platform: api.minimax.io)
 - `CONVEX_URL` (required for persistence) - Convex deployment URL
 - `BING_API_KEY` (optional) - For web search fallback
 
@@ -43,6 +42,8 @@ Cysterhood is an evidence-based, patient-friendly PCOS (Polycystic Ovary Syndrom
 - Initial startup downloads embedding models (~90MB) and loads data
 
 ## Recent Changes
+- 2026-02-14: Replaced LangChain MiniMaxChat wrapper with custom MiniMaxDirectChat class using OpenAI-compatible API (api.minimax.io/v1/chat/completions) with built-in retry logic for rate limiting
+- 2026-02-14: Switched from abab6.5-chat model (China-only) to MiniMax-Text-01 model (global platform)
 - 2026-02-14: Added Convex integration for persistent chat history
 - 2026-02-14: Added delete chat functionality in sidebar
 - 2026-02-14: Configured for Replit environment (port 5000, CPU-only torch, Python 3.11)
