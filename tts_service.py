@@ -66,9 +66,9 @@ def text_to_speech(text: str) -> bytes | None:
         "text": clean_text,
         "model": "speech-02-hd",
         "voice_setting": {
-            "voice_id": "English_Trustworthy_Man",
+            "voice_id": "Calm_Woman",
             "speed": 0.95,
-            "emotion": "neutral",
+            "emotion": "calm",
         },
         "audio_setting": {
             "format": "mp3",
