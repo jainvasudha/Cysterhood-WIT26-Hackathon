@@ -314,6 +314,7 @@ def query_pcos_rag(chain_call, questions: List[str]):
 if __name__ == "__main__":
     if not os.environ.get("MINIMAX_API_KEY"):
         raise RuntimeError("MINIMAX_API_KEY not set.")
+    os.environ["MINIMAX_GROUP_ID"] = "2022428668898316500"
     retrievers = build_retrievers(include_patient_data=True)
     chain_call = create_rag_chain(
         retrievers,

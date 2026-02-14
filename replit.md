@@ -21,6 +21,7 @@ Cysterhood is an evidence-based, patient-friendly PCOS (Polycystic Ovary Syndrom
 
 ## Environment Variables
 - `MINIMAX_API_KEY` (required) - MiniMax API key for abab6.5-chat LLM
+- `MINIMAX_GROUP_ID` (required) - 2022428668898316500
 - `BING_API_KEY` (optional) - For web search fallback
 
 ## Running

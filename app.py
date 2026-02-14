@@ -1,4 +1,6 @@
 import streamlit as st
+import os
+os.environ["MINIMAX_GROUP_ID"] = "2022428668898316500"
 from query_rag import build_retrievers, create_rag_chain
 from datetime import datetime
 import json
