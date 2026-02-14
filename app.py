@@ -1071,7 +1071,7 @@ def render_sidebar():
         user = st.session_state.get("user")
         if user:
             st.markdown(
-                f'<div style="font-size:0.9rem;color:#3a255c;font-weight:600;margin-bottom:0.5rem;">'
+                f'<div style="font-size:0.9rem;color:#3a255c;font-weight:600;padding:0.3rem 0 0.6rem 0;">'
                 f'Hi, {user["displayName"]}</div>',
                 unsafe_allow_html=True,
             )
