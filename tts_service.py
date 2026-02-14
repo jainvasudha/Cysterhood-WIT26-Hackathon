@@ -9,7 +9,7 @@ def _get_api_key():
 
 
 def _get_group_id():
-    return os.getenv("MINIMAX_GROUP_ID", "2022428668898316500")
+    return os.getenv("MINIMAX_GROUP_ID", "")
 
 
 def strip_markdown(text: str) -> str:
@@ -44,7 +44,9 @@ def _decode_audio(data: dict) -> bytes | None:
 
 def text_to_speech(text: str) -> bytes | None:
     api_key = _get_api_key()
-    if not api_key:
+    group_id = _get_group_id()
+    if not api_key or not group_id:
+        print("TTS: missing MINIMAX_API_KEY or MINIMAX_GROUP_ID")
         return None
 
     clean_text = strip_markdown(text)
@@ -53,8 +55,6 @@ def text_to_speech(text: str) -> bytes | None:
 
     if len(clean_text) > 5000:
         clean_text = clean_text[:5000]
-
-    group_id = _get_group_id()
     url = f"https://api.minimax.io/v1/t2a_v2?GroupId={group_id}"
 
     headers = {
