@@ -1,5 +1,6 @@
 import os
 import uuid
+import bcrypt
 import streamlit as st
 
 CONVEX_URL = os.getenv("CONVEX_URL", "")
@@ -32,20 +33,62 @@ def is_available():
     return bool(CONVEX_URL) and get_convex_client() is not None
 
 
-def list_chats():
+def register_user(username, password, display_name=None):
+    client = get_convex_client()
+    if not client:
+        return None, "Service unavailable"
+    try:
+        pw_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+        result = client.mutation("users:create", {
+            "username": username,
+            "passwordHash": pw_hash,
+            "displayName": display_name or username,
+        })
+        if result is None:
+            return None, "Username already taken"
+        return str(result), None
+    except Exception as e:
+        print(f"Convex register error: {e}")
+        return None, str(e)
+
+
+def login_user(username, password):
+    client = get_convex_client()
+    if not client:
+        return None, "Service unavailable"
+    try:
+        user = client.query("users:getByUsername", {"username": username})
+        if not user:
+            return None, "Invalid username or password"
+        if not bcrypt.checkpw(password.encode(), user["passwordHash"].encode()):
+            return None, "Invalid username or password"
+        return {
+            "id": str(user["_id"]),
+            "username": user["username"],
+            "displayName": user.get("displayName", user["username"]),
+        }, None
+    except Exception as e:
+        print(f"Convex login error: {e}")
+        return None, str(e)
+
+
+def list_chats(user_id=None):
     client = get_convex_client()
     if not client:
         return []
     try:
-        session_id = get_session_id()
-        chats = client.query("chats:listChats", {"sessionId": session_id})
+        if user_id:
+            chats = client.query("chats:listChatsByUser", {"userId": user_id})
+        else:
+            session_id = get_session_id()
+            chats = client.query("chats:listChats", {"sessionId": session_id})
         return chats or []
     except Exception as e:
         print(f"Convex list_chats error: {e}")
         return []
 
 
-def save_chat(chat_id, title, messages):
+def save_chat(chat_id, title, messages, user_id=None):
     client = get_convex_client()
     if not client:
         return None
@@ -65,11 +108,15 @@ def save_chat(chat_id, title, messages):
             except Exception:
                 pass
 
-        result = client.mutation("chats:createChat", {
+        create_args = {
             "sessionId": session_id,
             "title": title,
             "messages": msg_list,
-        })
+        }
+        if user_id:
+            create_args["userId"] = user_id
+
+        result = client.mutation("chats:createChat", create_args)
         return f"convex_{result}" if result else None
     except Exception as e:
         print(f"Convex save_chat error: {e}")

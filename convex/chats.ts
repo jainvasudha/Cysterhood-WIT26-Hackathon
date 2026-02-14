@@ -13,6 +13,18 @@ export const listChats = query({
   },
 });
 
+export const listChatsByUser = query({
+  args: { userId: v.string() },
+  handler: async (ctx, args) => {
+    const chats = await ctx.db
+      .query("chats")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .order("desc")
+      .take(20);
+    return chats;
+  },
+});
+
 export const getChat = query({
   args: { chatId: v.id("chats") },
   handler: async (ctx, args) => {
@@ -23,6 +35,7 @@ export const getChat = query({
 export const createChat = mutation({
   args: {
     sessionId: v.string(),
+    userId: v.optional(v.string()),
     title: v.string(),
     messages: v.array(
       v.object({
@@ -35,6 +48,7 @@ export const createChat = mutation({
     const now = Date.now();
     const chatId = await ctx.db.insert("chats", {
       sessionId: args.sessionId,
+      userId: args.userId,
       title: args.title,
       messages: args.messages,
       createdAt: now,

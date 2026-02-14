@@ -869,10 +869,18 @@ def init_state():
         st.session_state["current_chat_id"] = None
     if "convex_loaded" not in st.session_state:
         st.session_state["convex_loaded"] = False
+    if "user" not in st.session_state:
+        st.session_state["user"] = None
+    if "auth_page" not in st.session_state:
+        st.session_state["auth_page"] = "login"
+    if "guest_mode" not in st.session_state:
+        st.session_state["guest_mode"] = False
 
     if not st.session_state["convex_loaded"] and convex_client.is_available():
         try:
-            remote_chats = convex_client.list_chats()
+            user = st.session_state.get("user")
+            user_id = user["id"] if user else None
+            remote_chats = convex_client.list_chats(user_id=user_id)
             local_ids = {c["id"] for c in st.session_state["chat_history"]}
             for rc in remote_chats:
                 cid = f"convex_{rc['_id']}"
@@ -889,6 +897,11 @@ def init_state():
         except Exception as e:
             print(f"Failed to load chats from Convex: {e}")
         st.session_state["convex_loaded"] = True
+
+
+def get_current_user_id():
+    user = st.session_state.get("user")
+    return user["id"] if user else None
 
 
 def save_chat_to_history():
@@ -921,7 +934,8 @@ def save_chat_to_history():
         if convex_client.is_available():
             try:
                 new_id = convex_client.save_chat(
-                    st.session_state["current_chat_id"], title, st.session_state["messages"]
+                    st.session_state["current_chat_id"], title, st.session_state["messages"],
+                    user_id=get_current_user_id()
                 )
                 if new_id and new_id != st.session_state["current_chat_id"]:
                     old_id = st.session_state["current_chat_id"]
@@ -960,10 +974,115 @@ def load_chat(chat_id):
             st.session_state["pending_answer"] = False
 
 
+def render_auth_page():
+    """Render the optional login/register page."""
+    inject_global_styles()
+    st.markdown(
+        """
+        <div style="display:flex;flex-direction:column;align-items:center;padding-top:2rem;">
+            <h1 style="color:#3a255c;margin-bottom:0.2rem;">Welcome to Cysterhood</h1>
+            <p style="color:#6f5a96;font-size:1rem;margin-bottom:2rem;">
+                A safe haven for girls to openly discuss PCOS/PCOD
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    col1, col2, col3 = st.columns([1, 2, 1])
+    with col2:
+        if st.session_state["auth_page"] == "login":
+            st.markdown("### Log In")
+            username = st.text_input("Username", key="login_username")
+            password = st.text_input("Password", type="password", key="login_password")
+
+            if st.button("Log In", use_container_width=True, type="primary", key="login_btn"):
+                if username and password:
+                    user, error = convex_client.login_user(username, password)
+                    if user:
+                        st.session_state["user"] = user
+                        st.session_state["guest_mode"] = False
+                        st.session_state["convex_loaded"] = False
+                        st.session_state["chat_history"] = []
+                        st.rerun()
+                    else:
+                        st.error(error)
+                else:
+                    st.warning("Please enter both username and password.")
+
+            st.markdown("---")
+            if st.button("Create an account", use_container_width=True, key="goto_register"):
+                st.session_state["auth_page"] = "register"
+                st.rerun()
+
+        else:
+            st.markdown("### Create Account")
+            new_username = st.text_input("Username", key="reg_username")
+            display_name = st.text_input("Display Name (optional)", key="reg_display")
+            new_password = st.text_input("Password", type="password", key="reg_password")
+            confirm_password = st.text_input("Confirm Password", type="password", key="reg_confirm")
+
+            if st.button("Create Account", use_container_width=True, type="primary", key="register_btn"):
+                if not new_username or not new_password:
+                    st.warning("Please fill in username and password.")
+                elif len(new_password) < 4:
+                    st.warning("Password must be at least 4 characters.")
+                elif new_password != confirm_password:
+                    st.error("Passwords do not match.")
+                else:
+                    user_id, error = convex_client.register_user(
+                        new_username, new_password, display_name or None
+                    )
+                    if user_id:
+                        st.session_state["user"] = {
+                            "id": user_id,
+                            "username": new_username,
+                            "displayName": display_name or new_username,
+                        }
+                        st.session_state["guest_mode"] = False
+                        st.session_state["convex_loaded"] = False
+                        st.rerun()
+                    else:
+                        st.error(error)
+
+            st.markdown("---")
+            if st.button("Back to Log In", use_container_width=True, key="goto_login"):
+                st.session_state["auth_page"] = "login"
+                st.rerun()
+
+        st.markdown("")
+        if st.button("Continue as Guest", use_container_width=True, key="guest_btn"):
+            st.session_state["guest_mode"] = True
+            st.rerun()
+
+        st.markdown(
+            "<p style='text-align:center;font-size:0.8rem;color:#9d8bb8;margin-top:1rem;'>"
+            "Guest users can still chat, but your history won't be saved across sessions."
+            "</p>",
+            unsafe_allow_html=True,
+        )
+
+
 def render_sidebar():
     """Render the sidebar with logo, new chat button, and chat history"""
     with st.sidebar:
         st.image("assets/cysterhood_logo.png", width=140)
+
+        user = st.session_state.get("user")
+        if user:
+            st.markdown(
+                f'<div style="font-size:0.9rem;color:#3a255c;font-weight:600;margin-bottom:0.5rem;">'
+                f'Hi, {user["displayName"]}</div>',
+                unsafe_allow_html=True,
+            )
+            if st.button("Log Out", use_container_width=True, key="logout_btn"):
+                st.session_state["user"] = None
+                st.session_state["guest_mode"] = False
+                st.session_state["messages"] = []
+                st.session_state["chat_history"] = []
+                st.session_state["convex_loaded"] = False
+                st.session_state["current_chat_id"] = None
+                st.rerun()
 
         if st.button("+ New Chat", use_container_width=True, type="primary", key="new_chat_btn"):
             start_new_chat()
@@ -1011,7 +1130,9 @@ def render_sidebar():
 
         st.markdown('<div class="sidebar-spacer"></div>', unsafe_allow_html=True)
 
-        if convex_client.is_available():
+        if not user and not st.session_state.get("guest_mode"):
+            pass
+        elif user:
             st.markdown(
                 '<div style="font-size:0.75rem;color:#6f5a96;padding:0.3rem 0;">Cloud sync active</div>',
                 unsafe_allow_html=True,
@@ -1192,14 +1313,20 @@ def build_answer_with_sources(answer, docs):
 # Main app flow
 # ---------------------------------------------------------
 def main():
-    inject_global_styles()
     init_state()
-    
-    # Initialize chat ID if this is a new session
+
+    is_logged_in = st.session_state.get("user") is not None
+    is_guest = st.session_state.get("guest_mode", False)
+
+    if not is_logged_in and not is_guest:
+        render_auth_page()
+        return
+
+    inject_global_styles()
+
     if st.session_state["current_chat_id"] is None:
         st.session_state["current_chat_id"] = f"chat_{int(time.time() * 1000)}"
-    
-    # Render sidebar
+
     render_sidebar()
 
     render_header()
