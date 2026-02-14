@@ -1099,40 +1099,12 @@ def build_message_html(role: str, content: str) -> str:
         </div>
         """
     else:
-        import json as _json
-        import hashlib
-        escaped_content_js = _json.dumps(content)
         rendered_html = md_to_html(content)
-        button_id = f"copy-btn-{hashlib.md5(content.encode()).hexdigest()[:8]}"
-        copy_button_html = f"""
-        <div style="text-align: right; margin-top: 0.5rem;">
-            <button 
-                id="{button_id}"
-                data-content={escaped_content_js}
-                onclick="(function(){{const btn=document.getElementById('{button_id}');const text=JSON.parse(btn.getAttribute('data-content'));navigator.clipboard.writeText(text).then(()=>{{btn.textContent='✓ Copied!';setTimeout(()=>{{btn.textContent='📋 Copy Answer';}},2000);}}).catch(()=>alert('Failed to copy'));}})()" 
-                style="
-                    background-color: #f0e2ff; 
-                    color: #5b358d; 
-                    border: 1px solid #c7a7ff; 
-                    padding: 0.3rem 0.8rem; 
-                    border-radius: 8px; 
-                    font-size: 0.8rem; 
-                    cursor: pointer;
-                    transition: background-color 0.2s ease;
-                "
-                onmouseover="this.style.backgroundColor='#e4d3ff'"
-                onmouseout="this.style.backgroundColor='#f0e2ff'"
-            >
-                📋 Copy Answer
-            </button>
-        </div>
-        """
         return f"""
         <div class="cys-row cys-row-assistant">
             <div class="cys-avatar cys-avatar-assistant">🤖</div>
             <div class="cys-msg cys-msg-assistant">
                 {rendered_html}
-                {copy_button_html}
             </div>
         </div>
         """
