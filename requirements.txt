@@ -40,3 +40,5 @@ wheel
 packaging>=21.0
 convex
 markdown
+bcrypt
+psycopg2-binary
