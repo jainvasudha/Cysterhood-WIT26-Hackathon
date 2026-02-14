@@ -6,6 +6,7 @@ from datetime import datetime
 import json
 import time
 import convex_client
+import tts_service
 
 
 @st.cache_resource(show_spinner="Loading knowledge base...")
@@ -1246,11 +1247,38 @@ def build_thinking_html() -> str:
     """
 
 
+def render_read_aloud_button(text, idx):
+    """Render a Read Aloud button for an assistant message."""
+    import hashlib
+    msg_hash = hashlib.md5(text[:200].encode()).hexdigest()[:8]
+    tts_key = f"tts_{msg_hash}"
+    btn_key_read = f"read_aloud_{idx}_{msg_hash}"
+    btn_key_stop = f"stop_audio_{idx}_{msg_hash}"
+    col1, col2, col3 = st.columns([1, 1, 4])
+    with col1:
+        if st.button("Read Aloud", key=btn_key_read, help="Listen to this answer"):
+            with st.spinner("Generating audio..."):
+                audio_bytes = tts_service.text_to_speech(text)
+                if audio_bytes:
+                    st.session_state[tts_key] = audio_bytes
+                else:
+                    st.warning("Could not generate audio. Please try again.")
+    if tts_key in st.session_state:
+        with col2:
+            if st.button("Stop", key=btn_key_stop, help="Remove audio player"):
+                del st.session_state[tts_key]
+                st.rerun()
+    if tts_key in st.session_state:
+        st.audio(st.session_state[tts_key], format="audio/mp3")
+
+
 def render_chat_history():
     """Render all previous messages in session_state."""
-    for msg in st.session_state["messages"]:
+    for i, msg in enumerate(st.session_state["messages"]):
         html = build_message_html(msg["role"], msg["content"])
         st.markdown(html, unsafe_allow_html=True)
+        if msg["role"] == "assistant":
+            render_read_aloud_button(msg["content"], i)
 
 
 def format_chat_for_export():

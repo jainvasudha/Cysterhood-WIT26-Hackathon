@@ -17,6 +17,7 @@ Cysterhood is an evidence-based, patient-friendly PCOS (Polycystic Ovary Syndrom
 - `app.py` - Main Streamlit application (UI + chat interface + auth pages)
 - `query_rag.py` - RAG pipeline (retrievers, chain, reranking)
 - `convex_client.py` - Database client for chat persistence + user auth (PostgreSQL)
+- `tts_service.py` - Text-to-speech service using MiniMax speech-02-hd API
 - `pcos_papers_merged.csv` - Research papers dataset
 - `all_patient_articles_text_only.json` - Patient articles dataset
 - `.streamlit/config.toml` - Streamlit configuration (port 5000, theme)
@@ -53,3 +54,4 @@ Cysterhood is an evidence-based, patient-friendly PCOS (Polycystic Ovary Syndrom
 - 2026-02-14: Switched from abab6.5-chat model (China-only) to MiniMax-Text-01 model (global platform)
 - 2026-02-14: Added delete chat functionality in sidebar
 - 2026-02-14: Configured for Replit environment (port 5000, CPU-only torch, Python 3.11)
+- 2026-02-14: Added text-to-speech "Read Aloud" button on assistant messages using MiniMax speech-02-hd API
