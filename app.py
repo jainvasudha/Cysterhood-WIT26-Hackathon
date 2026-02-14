@@ -883,7 +883,7 @@ def init_state():
             remote_chats = convex_client.list_chats(user_id=user_id)
             local_ids = {c["id"] for c in st.session_state["chat_history"]}
             for rc in remote_chats:
-                cid = f"convex_{rc['_id']}"
+                cid = f"db_{rc['_id']}"
                 if cid not in local_ids:
                     st.session_state["chat_history"].append({
                         "id": cid,
@@ -895,7 +895,7 @@ def init_state():
                 key=lambda c: c.get("timestamp", datetime.min), reverse=True
             )
         except Exception as e:
-            print(f"Failed to load chats from Convex: {e}")
+            print(f"Failed to load chats from database: {e}")
         st.session_state["convex_loaded"] = True
 
 
@@ -966,8 +966,8 @@ def load_chat(chat_id):
         st.session_state["messages"] = chat["messages"].copy()
         st.session_state["current_chat_id"] = chat_id
         st.session_state["pending_answer"] = False
-    elif convex_client.is_available() and chat_id.startswith("convex_"):
-        remote = convex_client.load_chat(chat_id)
+    elif convex_client.is_available() and chat_id.startswith("db_"):
+        remote = convex_client.load_chat(chat_id, user_id=get_current_user_id())
         if remote:
             st.session_state["messages"] = remote.get("messages", [])
             st.session_state["current_chat_id"] = chat_id
@@ -1116,8 +1116,8 @@ def render_sidebar():
                         st.rerun()
                 with col_del:
                     if st.button("x", key=f"del_{chat['id']}_{idx}", help="Delete chat"):
-                        if convex_client.is_available() and chat["id"].startswith("convex_"):
-                            convex_client.delete_chat(chat["id"])
+                        if convex_client.is_available() and chat["id"].startswith("db_"):
+                            convex_client.delete_chat(chat["id"], user_id=get_current_user_id())
                         st.session_state["chat_history"] = [
                             c for c in st.session_state["chat_history"] if c["id"] != chat["id"]
                         ]
